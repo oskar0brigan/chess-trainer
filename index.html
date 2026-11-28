@@ -817,6 +817,7 @@ try{Voice.muted=localStorage.getItem('ct:mute')==='1'}catch(e){}
 function coachTalk(on){Voice.speaking=on;$('avatar').classList.toggle('talking',on);$('bSpk').classList.toggle('speaking',on)}
 function updSpk(){const b=$('bSpk');b.hidden=Voice.mode==='none';b.classList.toggle('muted',Voice.muted);b.setAttribute('aria-label',Voice.speaking?'Stop voice':Voice.muted?'Unmute coach':'Mute coach')}
 async function voiceInit(){
+  if(window.AndroidTTS){Voice.mode='android';window.__ttsState=on=>coachTalk(!!on);updSpk();return}
   const cl=window.claude;
   if(cl&&typeof cl.use==='function'){
     try{const t=await Promise.race([cl.use('tts'),new Promise(r=>setTimeout(()=>r(null),10000))]);
@@ -827,11 +828,12 @@ async function voiceInit(){
 }
 function speak(lines){
   if(Voice.muted||Voice.mode==='none'||!lines.length)return;
+  if(Voice.mode==='android'){try{lines.forEach((l,i)=>window.AndroidTTS.speak(l.text,l.lang||'en',i===0))}catch(e){}return}
   if(Voice.mode==='claude'){Voice.t.speak(lines.map(l=>({text:l.text,language:l.lang}))).catch(e=>{if(e&&e.code==='not_granted'){Voice.mode='none';updSpk()}});return}
   try{speechSynthesis.cancel();const vs=speechSynthesis.getVoices();
     lines.forEach((l,i)=>{const u=new SpeechSynthesisUtterance(l.text);u.lang=l.lang==='en'?'en-US':'ru-RU';const v=vs.find(v=>v.lang&&v.lang.toLowerCase().startsWith(l.lang));if(v)u.voice=v;u.onstart=()=>coachTalk(true);if(i===lines.length-1){u.onend=u.onerror=()=>coachTalk(false)}speechSynthesis.speak(u)})}catch(e){}
 }
-function hush(){if(Voice.mode==='claude'&&Voice.t)Voice.t.stop().catch(()=>{});else try{speechSynthesis.cancel()}catch(e){}coachTalk(false)}
+function hush(){if(Voice.mode==='android'){try{window.AndroidTTS.stop()}catch(e){}coachTalk(false);return}if(Voice.mode==='claude'&&Voice.t)Voice.t.stop().catch(()=>{});else try{speechSynthesis.cancel()}catch(e){}coachTalk(false)}
 $('bSpk').onclick=()=>{if(Voice.speaking){hush();return}Voice.muted=!Voice.muted;try{localStorage.setItem('ct:mute',Voice.muted?'1':'0')}catch(e){}updSpk()};
 const gameName=ch=>ch.name.replace(/^№\s*\d+\s*·\s*/,'');
 const pick=a=>a[Math.floor(Math.random()*a.length)];
