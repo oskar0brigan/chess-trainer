@@ -372,7 +372,7 @@ body.training .tpanel{min-height:0}
 </section>
 </main>
 
-<div class="dlg" id="wpDlg" hidden><div role="dialog" aria-modal="true"><h3>Woodpecker</h3><form id="wpForm" class="form" style="margin:0"><div class="f3"><label>From<input type="text" inputmode="numeric" id="wpFrom"></label><label>To<input type="text" inputmode="numeric" id="wpTo"></label><label>Cycle 1, days<input type="text" inputmode="numeric" id="wpDays" value="28"></label></div><div class="row"><button class="btn pri" type="submit">Create</button><button class="btn" type="button" id="wpCancel">Cancel</button></div></form></div></div>
+<div class="dlg" id="wpDlg" hidden><div role="dialog" aria-modal="true"><h3>Woodpecker</h3><form id="wpForm" class="form" style="margin:0"><div class="f3"><label>From puzzle<input type="number" min="1" id="wpFrom"></label><label><span id="wpToL">To puzzle</span><input type="number" min="1" id="wpTo"></label><label>Cycle 1, days<input type="text" inputmode="numeric" id="wpDays" value="28"></label></div><div class="row"><button class="btn pri" type="submit">Create</button><button class="btn" type="button" id="wpCancel">Cancel</button></div></form></div></div>
 <div class="dlg" id="dlg" hidden><div role="dialog" aria-modal="true"><h3 id="dlgT"></h3><p class="meta" id="dlgP" style="margin:0"></p><div class="row"><button class="btn pri" id="dlgOk">Delete</button><button class="btn" id="dlgNo">Cancel</button></div></div></div>
 <div class="dlg" id="look" hidden><div role="dialog" aria-modal="true" class="lookbox"><h3>Board &amp; pieces</h3><div class="meta">Board</div><div class="opts" id="optB"></div><div class="meta">Pieces</div><div class="opts" id="optP"></div><p class="note" style="margin:0">Board: Chessground. Board textures and piece sets from Lichess — by the lila authors, pirouetti, Colin M.L. Burnett, sadsnake1, Jerry S., Armando Hernandez Marroquin, Eric Bentzen, Alexis Luengas (GPL, AGPL, CC BY-NC-SA, Apache).</p><div class="meta">Data</div><div class="row"><button class="btn" id="bExport" type="button">Export</button><button class="btn" id="bImport" type="button">Import</button><input type="file" id="impFile" accept=".json,application/json" hidden><span class="note" id="bkRes"></span></div>
 <div class="row"><button class="btn pri" id="lookOk">Done</button></div></div></div>
@@ -601,7 +601,7 @@ function renderHome(){
   const now=Date.now();let due=0;
   const cards=S.courses.map(c=>{const k=counts(c,now);due+=k.due;const pct=c.nLines?Math.round(k.seen/c.nLines*100):0;
     const side=c.mode==='tac'?'Tactics':'Opening'+(c.side==='w'?' · White':c.side==='b'?' · Black':'');
-    return `<article class="card" style="--i:${S.courses.indexOf(c)}"><div><h3>${esc(c.name)}</h3><div class="meta">${side} · ${c.nCh} ch. · ${c.nLines} lines</div></div>
+    return `<article class="card" style="--i:${S.courses.indexOf(c)}"><div><h3>${esc(c.name)}</h3><div class="meta">${side} · ${c.mode==='tac'?c.nCh+' puzzles':c.nCh+' ch. · '+c.nLines+' lines'}</div></div>
     <div class="nums"><span class="due"><b>${k.due}</b>due</span><span><b>${k.fresh}</b>new</span><span><b>${pct}%</b>learned</span></div>
     <div class="bar"><i style="width:${pct}%"></i></div>
     <div class="row"><button class="btn pri" data-a="rev" data-c="${c.cid}" ${k.due?'':'disabled'}>Review</button>
@@ -621,7 +621,7 @@ const now=Date.now(),td=(S.stats.days||{})[dayKey(now)]||0,sk=streak();
 $('courses').addEventListener('click',e=>{
   if(e.target.id==='addSamples')return addSamples();
   const b=e.target.closest('button[data-a]');if(!b)return;const c=S.courses.find(x=>x.cid===b.dataset.c);if(!c)return;
-  if(b.dataset.a==='wp'){S.wpCourse=c;$('wpFrom').value=1;$('wpTo').value=c.nCh;$('wpDays').value=28;$('wpDlg').hidden=false;return}
+  if(b.dataset.a==='wp'){S.wpCourse=c;$('wpFrom').value=1;$('wpFrom').max=c.nCh;$('wpTo').value=c.nCh;$('wpTo').max=c.nCh;$('wpToL').textContent='To puzzle (max '+c.nCh+')';$('wpDays').value=28;$('wpDlg').hidden=false;return}
   if(b.dataset.a==='upd'){S.upd=c;$('updFile').value='';$('updFile').click();return}
   if(b.dataset.a==='del'){$('dlgT').textContent='Delete “'+c.name+'”?';$('dlgP').textContent='The course and all its progress will be permanently deleted.';$('dlg').hidden=false;$('dlgOk').onclick=()=>{$('dlg').hidden=true;deleteCourse(c)};$('dlgOk').focus();return}
   startSession(b.dataset.a,c);
@@ -646,7 +646,7 @@ $('impForm').addEventListener('submit',async e=>{
     if(res.err){$('impRes').textContent=res.err;return}
     const r=res.r;$('impRes').textContent=`Added: ${r.chapters.length} chapters, ${r.lines.length} lines`+(r.bad.length?` · skipped ${r.bad.length} unreadable moves`:'');
     $('cPgn').value='';$('cName').value='';$('cFile').value='';renderHome();
-  }catch(err){$('impRes').textContent=err&&err.code==='quota_exceeded'?'Storage is full — delete a course.':"Couldn't save the course. Try again."}
+  }catch(err){$('impRes').textContent=err&&err.code==='quota_exceeded'?'Storage is full — delete a course.':"Couldn't save the course: "+((err&&(err.message||err.code))||'unknown error')}
 });
 
 const SAMPLE_REP=`[Event "Italian Game"]
@@ -749,12 +749,14 @@ function onCgMove(from,to){
 }
 function plyRec(mv,fen,nags,mark){const f=mv.before.split(' ');return {fen,last:[mv.from,mv.to],san:mv.san,color:mv.color,no:f[5]+(mv.color==='w'?'.':'…'),nags:nags||[],mark:mark||''}}
 function anaMove(from,to,pr){
+  clearTimeout(T.advT);
   const v=viewState()||T.hist[T.hist.length-1];const g=new Chess(v.fen);const mv=g.move({from,to,promotion:pr||undefined});if(!mv){draw();return}
   const p=plyRec(mv,g.fen());const c=T.cur;
   if(T.ana&&c&&c.k==='a'&&c.i===T.ana.plies.length-1)T.ana.plies.push(p);else T.ana={plies:[p]};
   T.cur={k:'a',i:T.ana.plies.length-1};renderMoves();draw();
 }
 function go(k,i){
+  clearTimeout(T.advT);
   if(k==='m'&&i>=T.hist.length-1&&T.live)T.cur=null;else T.cur={k,i};
   renderMoves();draw();
 }
@@ -873,7 +875,7 @@ async function startSession(kind,course){
   openItem(0);
 }
 function leaveCurrent(){
-  clearTimeout(T.timer);clearInterval(T.clock);clearTimeout(T.flashT);T.flash=null;
+  clearTimeout(T.advT);clearTimeout(T.timer);clearInterval(T.clock);clearTimeout(T.flashT);T.flash=null;
   if(T.line&&T.live&&T.failed){const r=T.res[T.i]||(T.res[T.i]={});r.failed=true}
   T.live=false;B.wait=false;$('promo').hidden=true;
 }
@@ -910,9 +912,10 @@ function startLine(it,line,wasFailed){
   $('bHint').lastChild.textContent=T.wp?'Solution':'Hint';
   renderMoves();draw();
   T.t0=Date.now();tick();T.clock=setInterval(tick,1000);
-  if(T.mode==='learn'){say('New line — repeat my moves.','');speak([{text:'New line. Repeat my moves.',lang:'en'}])}
-  else if(it.c.mode==='tac'){say('Find the best move.','');speak([{text:'Find the best move.',lang:'en'}])}
-  else{say('Play it from memory.','');speak([{text:'Play it from memory.',lang:'en'}])}
+  const q=T.quiet;T.quiet=false;const sp=t=>{if(!q)speak([{text:t,lang:'en'}])};
+  if(T.mode==='learn'){say('New line — repeat my moves.','');sp('New line. Repeat my moves.')}
+  else if(it.c.mode==='tac'){say('Find the best move.','');sp('Find the best move.')}
+  else{say('Play it from memory.','');sp('Play it from memory.')}
   step();
 }
 function showDone(it,line,rs){
@@ -999,6 +1002,7 @@ function lineDone(){
   if(T.wp){wpRecord(ok,now-T.t0);wpHeader()}else saveLatest('p_'+it.c.cid,()=>P);saveLatest('stats',()=>S.stats);
   $('bSkip').disabled=false;
   $('doneBtns').hidden=false;$('bHint').hidden=true;$('bNext').focus({preventScroll:true});
+  clearTimeout(T.advT);const idx=T.i;T.advT=setTimeout(()=>{if(T.i===idx&&!T.cur&&!$('trainView').hidden){T.quiet=true;openItem(idx+1)}},ok?(after>before?1800:1000):1900);
   if(T.wp)wpHeader();else $('tProg').style.width=(T.res.filter(r=>r&&r.done).length/T.queue.length*100)+'%';
 }
 function finishSession(){
@@ -1044,7 +1048,7 @@ function renderWp(){
     else if(st==='rest')btn=`<button class="btn" disabled>Rest day</button><button class="btn ghost" data-w="force" data-id="${w.id}">Start anyway</button>`;
     else btn=`<span class="chip">Completed</span>`;
     const hist=w.cycles.filter(x=>x.end!=null).map(x=>`<span>C${x.n} · ${x.used||x.days}d · ${fmtT(x.ms)} · ${x.pos?Math.round(x.ok/x.pos*100):0}%</span>`).join('');
-    return `<article class="card wpc" style="--i:${i}"><div><h3>Woodpecker</h3><div class="meta">${esc(course?course.name:'?')} · ${w.size} puzzles</div></div>
+    return `<article class="card wpc" style="--i:${i}"><div><h3>Woodpecker</h3><div class="meta">${esc(course?course.name:'?')} · #${w.from}–${w.from+w.size-1}</div></div>
     <div class="nums"><span><b>${st==='ready'||st==='rest'?w.cycles.length:last.n||1}<small>/7</small></b>cycle</span><span><b>${st==='done'?w.size:c?c.pos:0}<small>/${w.size}</small></b>solved</span>${dl!=null?`<span class="${dl<0?'late':'due'}"><b>${dl<0?-dl:dl}</b>${dl<0?'days late':'days left'}</span><span><b>${wpTarget(w,c,now)}</b>today</span>`:''}</div>
     <div class="bar"><i style="width:${st==='done'?100:c?c.pos/w.size*100:0}%"></i></div>
     ${st==='run'?`<div class="meta">${fmtT(last.ms)} · ${pct}% correct</div>`:''}
