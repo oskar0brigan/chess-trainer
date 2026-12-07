@@ -33,3 +33,7 @@
 ## Замечания
 - Голос тренера на своём сайте — встроенный голос браузера (лучше всего звучит в Chrome и Edge).
 - Бесплатный проект Supabase ставится на паузу, если неделю никто не заходил. Если такое случится, зайди в панель Supabase и нажми **Restore**.
+
+## Engine
+
+`engine/` contains [Stockfish.js](https://github.com/nmrugg/stockfish.js) 19 (lite, single-threaded), GPLv3 — see `engine/COPYING.txt`. Used only in analysis mode after a puzzle is finished.
