@@ -37,3 +37,8 @@
 ## Engine
 
 `engine/` contains [Stockfish.js](https://github.com/nmrugg/stockfish.js) 19 (lite, single-threaded), GPLv3 — see `engine/COPYING.txt`. Used only in analysis mode after a puzzle is finished.
+
+## Партии и студии
+
+- **Add → Type: Game / study** — импорт любой PGN-партии или студии Lichess (Study → Share → PGN): варианты, комментарии, стрелки `[%cal]`, клетки `[%csl]` и знаки `!`, `?`, `±` показываются как на Lichess. Хранится в твоём аккаунте.
+- Папка `games/` — разборы партий от Claude (`index.json` + PGN). Репозиторий публичный, так что эти файлы видны всем.
