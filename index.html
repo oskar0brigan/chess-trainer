@@ -810,7 +810,7 @@ $('homeBtn').onclick=()=>exitTrain();
 $('cFile').addEventListener('change',async e=>{
   const fs=[...e.target.files];if(!fs.length)return;
   const txt=(await Promise.all(fs.map(f=>f.text()))).join('\n\n');$('cPgn').value=txt;
-  if(!$('cName').value)$('cName').value=fs[0].name.replace(/\.(pgn|txt)$/i,'');
+  if(!$('cName').value&&$('cMode').value!=='game')$('cName').value=$('cName').dataset.auto=fs[0].name.replace(/\.(pgn|txt)$/i,'');
 });
 $('impForm').addEventListener('submit',async e=>{
   e.preventDefault();const text=$('cPgn').value.trim();
@@ -1525,7 +1525,6 @@ function gChapter(i){
 function gClose(){if(!G.open)return;G.open=false;engStop();$('gPromo').hidden=true;$('gameView').hidden=true;$('home').hidden=false;document.body.classList.remove('training','gview');renderHome();enter($('home'))}
 async function gLoadList(){
   const out=[];
-  try{const r=await fetch('games/index.json',{cache:'no-store'});if(r.ok)for(const x of await r.json())if(x&&x.file)out.push({src:'games/'+x.file,name:x.title||x.file,meta:x.meta||'',repo:true})}catch(e){}
   try{for(const m of (await Store.list('game')).sort((a,b)=>a.created-b.created))out.push(m)}catch(e){}
   G.list=out;renderGames();
 }
@@ -1547,7 +1546,7 @@ $('games').addEventListener('click',e=>{
   $('dlgOk').onclick=async()=>{$('dlg').hidden=true;try{await Store.del('gm_'+it.gid);for(let i=0;i<(it.chunks||0);i++)await Store.del('gg_'+it.gid+'_'+i)}catch(err){toast("Couldn't fully delete the game.")}G.list=G.list.filter(x=>x!==it);renderGames()};
   $('dlgOk').focus();
 });
-$('cMode').addEventListener('change',()=>{$('cSide').closest('label').hidden=$('cMode').value==='game'});
+$('cMode').addEventListener('change',()=>{const g=$('cMode').value==='game';$('cSide').closest('label').hidden=g;if(g&&$('cName').value&&$('cName').value===$('cName').dataset.auto)$('cName').value=''});
 $('gTree').addEventListener('click',e=>{const s=e.target.closest('[data-id]');if(s)gGo(G.chap.nodes[+s.dataset.id])});
 $('gCh').onchange=e=>gChapter(+e.target.value);
 $('gExit').onclick=gClose;
